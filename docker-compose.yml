@@ -1,0 +1,136 @@
+version: '3.8'
+
+services:
+  # Single instance Locust with Web UI
+  locust:
+    build: .
+    container_name: load-test-locust
+    ports:
+      - "8089:8089"
+    volumes:
+      - ./results:/app/results
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --host=${TARGET_HOST:-https://example.com}
+    networks:
+      - load-test-network
+
+  # Locust Master for distributed testing
+  locust-master:
+    build: .
+    container_name: load-test-master
+    ports:
+      - "8089:8089"
+      - "5557:5557"
+    volumes:
+      - ./results:/app/results
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --master --host=${TARGET_HOST:-https://example.com}
+    networks:
+      - load-test-network
+    profiles:
+      - distributed
+
+  # Locust Worker 1
+  locust-worker-1:
+    build: .
+    container_name: load-test-worker-1
+    volumes:
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --worker --master-host=locust-master
+    networks:
+      - load-test-network
+    depends_on:
+      - locust-master
+    profiles:
+      - distributed
+
+  # Locust Worker 2
+  locust-worker-2:
+    build: .
+    container_name: load-test-worker-2
+    volumes:
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --worker --master-host=locust-master
+    networks:
+      - load-test-network
+    depends_on:
+      - locust-master
+    profiles:
+      - distributed
+
+  # Locust Worker 3
+  locust-worker-3:
+    build: .
+    container_name: load-test-worker-3
+    volumes:
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --worker --master-host=locust-master
+    networks:
+      - load-test-network
+    depends_on:
+      - locust-master
+    profiles:
+      - distributed
+
+  # Locust Worker 4
+  locust-worker-4:
+    build: .
+    container_name: load-test-worker-4
+    volumes:
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+    command: locust -f load_test.py --worker --master-host=locust-master
+    networks:
+      - load-test-network
+    depends_on:
+      - locust-master
+    profiles:
+      - distributed
+
+  # Locust Headless for automated testing
+  locust-headless:
+    build: .
+    container_name: load-test-headless
+    volumes:
+      - ./results:/app/results
+      - ./load_test.py:/app/load_test.py
+      - ./locust.conf:/app/locust.conf
+    environment:
+      - TARGET_HOST=${TARGET_HOST:-https://example.com}
+      - USERS=${USERS:-100}
+      - SPAWN_RATE=${SPAWN_RATE:-10}
+      - RUN_TIME=${RUN_TIME:-5m}
+    command: >
+      locust -f load_test.py
+      --host=${TARGET_HOST:-https://example.com}
+      --headless
+      --users=${USERS:-100}
+      --spawn-rate=${SPAWN_RATE:-10}
+      --run-time=${RUN_TIME:-5m}
+      --csv=/app/results/results
+      --html=/app/results/report.html
+    networks:
+      - load-test-network
+    profiles:
+      - headless
+
+networks:
+  load-test-network:
+    driver: bridge
